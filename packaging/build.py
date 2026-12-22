@@ -34,11 +34,28 @@ def make_icon(path: Path) -> None:
     del app
 
 
+def _clean_build_env() -> dict[str, str]:
+    """净化 PyInstaller 的 PATH，避免系统里 PHP/JDK/Git 等软件的旧版 OpenSSL/UCRT DLL 污染打包产物。"""
+    base = Path(sys.base_prefix)
+    win = Path(os.environ.get("SystemRoot", r"C:\Windows"))
+    paths = [
+        str(base / "DLLs"),
+        str(base),
+        str(Path(sys.prefix) / "Scripts"),
+        str(win / "System32"),
+        str(win),
+        str(win / "System32" / "Wbem"),
+    ]
+    env = dict(os.environ)
+    env["PATH"] = os.pathsep.join(p for p in paths if Path(p).is_dir())
+    return env
+
+
 def run_pyinstaller(distpath: Path) -> None:
     subprocess.run(
         [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",
          "--distpath", str(distpath), "--workpath", str(BUILD / "pyinstaller"), str(ROOT / "packaging" / "mctrans.spec")],
-        check=True, cwd=ROOT,
+        check=True, cwd=ROOT, env=_clean_build_env(),
     )
 
 
@@ -50,9 +67,10 @@ def smoke_test(app_dir: Path) -> None:
     if cli.returncode != 0 or "scan" not in out:
         raise SystemExit(f"命令行版冒烟测试失败（返回码 {cli.returncode}）：\n{out}\n{cli.stderr.decode(errors='replace')}")
     print("命令行版冒烟测试通过")
-    gui = subprocess.run([str(app_dir / GUI_EXE), "--smoke-test"], env=env, timeout=120)
+    gui = subprocess.run([str(app_dir / GUI_EXE), "--smoke-test"], capture_output=True, env=env, timeout=120)
     if gui.returncode != 0:
-        raise SystemExit(f"界面版冒烟测试失败（返回码 {gui.returncode}）")
+        err = gui.stderr.decode("utf-8", errors="replace") or gui.stdout.decode("utf-8", errors="replace")
+        raise SystemExit(f"界面版冒烟测试失败（返回码 {gui.returncode}）：\n{err}")
     print("界面版冒烟测试通过")
 
 

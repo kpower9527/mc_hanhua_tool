@@ -30,9 +30,24 @@ def make_icon_pixmap(size: int = 256) -> QPixmap:
     return pixmap
 
 
+def _smoke_check_runtime() -> None:
+    """冒烟测试时校验关键运行时扩展（特别是 _ssl / OpenSSL / httpx / openai）可正常加载。"""
+    import ssl
+    import httpx  # noqa: F401
+    import openai  # noqa: F401
+
+    ssl.create_default_context()
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv if argv is None else argv)
     smoke = "--smoke-test" in argv
+    if smoke:
+        try:
+            _smoke_check_runtime()
+        except Exception as exc:
+            sys.stderr.write(f"smoke check failed: {type(exc).__name__}: {exc}\n")
+            return 1
     app = QApplication.instance() or QApplication([a for a in argv if a != "--smoke-test"])
     app.setApplicationName(APP_NAME)
     app.setWindowIcon(QIcon(make_icon_pixmap()))

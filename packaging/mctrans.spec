@@ -1,6 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 # PyInstaller 打包配置：界面版 麦块岛MC一键汉化.exe 与命令行版 maikuai-cli.exe 共用一个目录。
 # 用法：uv run python packaging/build.py
+import sys
 from pathlib import Path
 
 ROOT = Path(SPECPATH).parent  # noqa: F821 - PyInstaller 注入
@@ -28,8 +29,19 @@ cli = Analysis([str(ROOT / "packaging" / "cli_entry.py")], **common)  # noqa: F8
 
 # 纯控件界面用不到的二进制：软件 OpenGL 备用库、被插件间接带入的 Quick / Qml / Pdf 等
 DROP = ("opengl32sw.dll", "Qt6Quick", "Qt6Qml", "Qt6Pdf", "qpdf.dll", "Qt6VirtualKeyboard", "qtvirtualkeyboard")
+# 强制以 Python 自带 DLLs 目录中的同名库（如 libssl-3-x64.dll / libcrypto-3-x64.dll）为准，
+# 防止 PATH 中 PHP、Git、JDK 等软件的旧版 OpenSSL 覆盖 Python 运行时库。
+PYTHON_DLLS = {p.name.lower(): str(p) for p in (Path(sys.base_prefix) / "DLLs").glob("*.dll")}
 for analysis in (gui, cli):
-    analysis.binaries = [b for b in analysis.binaries if not any(d.lower() in b[0].lower() for d in DROP)]
+    cleaned = []
+    for dest, src, kind in analysis.binaries:
+        if any(d.lower() in dest.lower() for d in DROP):
+            continue
+        name = Path(dest).name.lower()
+        if name in PYTHON_DLLS:
+            src = PYTHON_DLLS[name]
+        cleaned.append((dest, src, kind))
+    analysis.binaries = cleaned
 
 gui_exe = EXE(  # noqa: F821
     PYZ(gui.pure), gui.scripts, [], exclude_binaries=True, name="麦块岛MC一键汉化",  # noqa: F821
