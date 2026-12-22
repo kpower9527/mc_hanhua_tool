@@ -17,14 +17,23 @@ NESTED_JAR_RE = re.compile(r"^META-INF/(?:jars|jarjar)/[^/]+\.jar$")
 MAX_NESTING = 2
 
 
-def parse_lang(data: bytes) -> dict[str, str]:
+_JSON_COMMENT_RE = re.compile(r'"(?:\\[\s\S]|[^"\\])*"|//[^\r\n]*|#[^\r\n]*|/\*[\s\S]*?\*/')
+_TRAILING_COMMA_RE = re.compile(r'"(?:\\[\s\S]|[^"\\])*"|,(\s*[}\]])')
+
+
+def loads_lenient(data: bytes):
+    """兼容 Minecraft Gson lenient 模式的 JSON 解析：支持行首/行尾 // 与 # 注释、块注释与尾随逗号。"""
     text = data.decode("utf-8-sig")
     try:
-        obj = json.loads(text, strict=False)
+        return json.loads(text, strict=False)
     except json.JSONDecodeError:
-        cleaned = re.sub(r"^\s*//.*$", "", text, flags=re.M)
-        cleaned = re.sub(r",(\s*[}\]])", r"\1", cleaned)
-        obj = json.loads(cleaned, strict=False)
+        cleaned = _JSON_COMMENT_RE.sub(lambda m: m.group(0) if m.group(0).startswith('"') else " ", text)
+        cleaned = _TRAILING_COMMA_RE.sub(lambda m: m.group(1) if m.group(1) is not None else m.group(0), cleaned)
+        return json.loads(cleaned, strict=False)
+
+
+def parse_lang(data: bytes) -> dict[str, str]:
+    obj = loads_lenient(data)
     if not isinstance(obj, dict):
         raise ValueError("语言文件顶层不是 JSON 对象")
     return {k: v for k, v in obj.items() if isinstance(k, str) and isinstance(v, str)}

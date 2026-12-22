@@ -25,8 +25,25 @@ def test_registry():
 
 
 def test_parse_lang_lenient():
-    data = '﻿{\n  // comment\n  "a": "A",\n  "b": 1,\n  "c": "C",\n}'.encode("utf-8")
-    assert parse_lang(data) == {"a": "A", "c": "C"}
+    data = (
+        '\ufeff{\n'
+        '  // line comment\n'
+        '  # hash comment\n'
+        '  /* block\n'
+        '     comment */\n'
+        '  "a": "Key Activation", // inline comment\n'
+        '  "url": "https://example.com/*keep*/#frag",\n'
+        '  "comma_in_str": "keep, }", /* inline block */\n'
+        '  "b": 1,\n'
+        '  "c": "C", // trailing comma before brace\n'
+        '}'
+    ).encode("utf-8")
+    assert parse_lang(data) == {
+        "a": "Key Activation",
+        "url": "https://example.com/*keep*/#frag",
+        "comma_in_str": "keep, }",
+        "c": "C",
+    }
 
 
 def test_parse_lang_rejects_non_object():

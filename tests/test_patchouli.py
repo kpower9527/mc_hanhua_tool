@@ -82,6 +82,24 @@ def test_extract_kubejs_assets(instance_dir):
     ]
 
 
+def test_extract_lenient_json(instance_dir):
+    make_jar(instance_dir / "mods" / "guide.jar", {
+        f"{BOOK}/en_us/entries/note.json": (
+            '{\n'
+            '  "name": "Guide", // inline comment\n'
+            '  "pages": [/* note */ {"type": "patchouli:text", "text": "See https://example.com",}],\n'
+            '}\n'
+        ),
+    })
+    h = PatchouliHandler()
+    entries = list(h.extract(load_instance(instance_dir)))
+    assert h.warnings == []
+    assert [(e.locator, e.original) for e in entries] == [
+        ("name", "Guide"),
+        ("pages[0].text", "See https://example.com"),
+    ]
+
+
 def test_write(instance_dir):
     make_book(instance_dir)
     src = f"mods/ars-1.0.jar!{BOOK}/en_us/entries/basics/spells.json"

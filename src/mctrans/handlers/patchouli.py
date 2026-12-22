@@ -9,6 +9,7 @@ from typing import Iterator
 from ..instance import Instance
 from ..models import Entry, TranslatedItem
 from .base import Handler, OutputSink
+from .lang_json import loads_lenient
 
 BOOK_FILE_RE = re.compile(
     r"^(?P<prefix>assets/(?P<ns>[^/]+)/patchouli_books/(?P<book>[^/]+))/(?P<lang>[a-z0-9_]+)/"
@@ -47,7 +48,7 @@ def set_field(obj, path: str, value: str) -> None:
 
 
 def _load_json(data: bytes):
-    return json.loads(data.decode("utf-8-sig"), strict=False)
+    return loads_lenient(data)
 
 
 class PatchouliHandler(Handler):
