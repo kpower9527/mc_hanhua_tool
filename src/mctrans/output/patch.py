@@ -89,7 +89,7 @@ def export_patch(root: Path, ws: Workspace, mc_version: str, out_dir: Path, mode
     if out_dir.exists() and any(out_dir.iterdir()):
         raise apply_mod.ApplyError(f"输出目录不为空：{out_dir}")
     extra_files = _extra_files(extras_dirs)
-    outputs = apply_mod.build_outputs(ws, mode, Path(root))
+    outputs = apply_mod.build_outputs(ws, mode, Path(root), mc_version)
     files: list[str] = []
     for rel, data in sorted(outputs.instance.instance_files.items()):
         target = out_dir / rel

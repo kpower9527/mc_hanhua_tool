@@ -14,6 +14,7 @@ from ..handlers import all_handlers
 from ..handlers.base import OutputSink
 from ..respacks import PatchIndex, installed_patches, pack_name, read_pack, resolve_pack
 from ..store import Workspace
+from .fonts import font_fallback_files
 from .options import add_pack_top, get_option, place_around, read_packs, remove_packs, set_option
 from .resourcepack import build_pack_zip, pack_mcmeta
 
@@ -94,7 +95,7 @@ def is_applied(root: Path) -> bool:
     return pointer_path(Path(root)).exists()
 
 
-def build_outputs(ws: Workspace, mode: str, root: Path | None = None) -> Outputs:
+def build_outputs(ws: Workspace, mode: str, root: Path | None = None, mc_version: str | None = None) -> Outputs:
     plan = PACK_ORIGINS[mode]
     packs = {name: OutputSink(root) for name in plan}
     instance = OutputSink(root)
@@ -113,6 +114,10 @@ def build_outputs(ws: Workspace, mode: str, root: Path | None = None) -> Outputs
             if chosen:
                 handler.write(chosen, packs[name])
                 count += len(chosen)
+    if root is not None and mc_version and count > 0:
+        target = packs[WHOLE_FILE_PACK[mode]]
+        for rel, data in font_fallback_files(root, mc_version).items():
+            target.pack_files.setdefault(rel, data)
     return Outputs({n: s for n, s in packs.items() if s.pack_files}, instance, count)
 
 
@@ -170,7 +175,7 @@ def packs_above_ours(root: Path, mc_version: str) -> list[str]:
 def apply(root: Path, ws: Workspace, mc_version: str, mode: str = MODE_STANDALONE,
           set_lang: bool = False, dry_run: bool = False) -> ApplyReport:
     root = Path(root)
-    outputs = build_outputs(ws, mode, root)
+    outputs = build_outputs(ws, mode, root, mc_version)
     skip_patch_files(outputs, root)
     report = ApplyReport(
         entries=outputs.entries, mode=mode,
